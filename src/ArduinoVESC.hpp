@@ -1,3 +1,5 @@
+#pragma once
+
 #include <Arduino.h>
 
 #if defined(ARDUINO_ARCH_ESP32)
@@ -9,3 +11,5 @@
 #else
     #error "Unsupported architecture!"
 #endif
+
+bool ArduinoVESC_init(unsigned int tx_pin, unsigned int rx_pin, unsigned int baud);
