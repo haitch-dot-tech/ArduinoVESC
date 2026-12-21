@@ -19,4 +19,56 @@
     #error "Unsupported architecture!"
 #endif
 
+struct vesc_status_data
+{
+    // Status 1
+    int32_t erpm;
+    float motor_current;
+    float duty_cycle;
+
+    // Status 2
+    float amp_hours_drawn;
+    float amp_hours_charged;
+
+    // Status 3
+    float watt_hours_drawn;
+    float watt_hours_charged;
+
+    // Status 4
+    float vesc_temp;
+    float motor_temp;
+    float input_current;
+    float pid_pos;
+
+    // Status 5
+    float input_voltage;
+    int32_t tachometer;
+    
+    // Status 6
+    float adc1;
+    float adc2;
+    float adc3;
+    float ppm;
+};
+
+/**
+ * @brief Initializes the ArduinoVESC library with the specified TX and RX pins and baud rate.
+ * @param tx_pin The TX pin number for CAN communication.
+ * @param rx_pin The RX pin number for CAN communication.
+ * @param baud The baud rate for CAN communication.
+ * @return true if initialization is successful, false otherwise.
+ */
 bool ArduinoVESC_init(unsigned int tx_pin, unsigned int rx_pin, unsigned int baud);
+
+/**
+ * @brief Receives data from the CAN bus.
+ * @return The received VESC status data.
+ */
+vesc_status_data ArduinoVESC_receive(void);
+
+
+/**
+ * @brief Deinitializes the ArduinoVESC library.
+ * @return true if deinitialization is successful, false otherwise.
+ */
+bool ArduinoVESC_deinit(void);
