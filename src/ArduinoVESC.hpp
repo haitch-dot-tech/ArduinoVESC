@@ -2,6 +2,8 @@
 
 #include <Arduino.h>
 
+#include "status_parse.hpp"
+
 #if defined(ARDUINO_ARCH_ESP32)
     // CAN comms for the ESP32 driver
     #include "processors/esp32/comm_can_esp32.hpp"
@@ -51,6 +53,12 @@ struct vesc_status_data
     float ppm;
 };
 
+extern volatile unsigned int can_rx_count;
+extern volatile unsigned int can_rx_callback_count;
+extern volatile unsigned int can_rx_error_count;
+extern volatile unsigned int can_status_count;
+extern vesc_status_data d;
+
 /**
  * @brief Initializes the ArduinoVESC library with the specified TX and RX pins and baud rate.
  * @param tx_pin The TX pin number for CAN communication.
@@ -62,9 +70,9 @@ bool ArduinoVESC_init(unsigned int tx_pin, unsigned int rx_pin, unsigned int bau
 
 /**
  * @brief Receives data from the CAN bus.
- * @return The received VESC status data.
+ * @return A vesc_status_data structure containing the received data.
  */
-vesc_status_data ArduinoVESC_receive(void);
+bool ArduinoVESC_status(struct vesc_status_data *data);
 
 
 /**
