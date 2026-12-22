@@ -53,6 +53,20 @@ struct vesc_status_data
     float ppm;
 };
 
+// Taken from the VESC documentation https://github.com/vedderb/bldc/blob/master/documentation/comm_can.md#c-code
+typedef enum {
+	CAN_PACKET_SET_DUTY = 0,
+	CAN_PACKET_SET_CURRENT,
+	CAN_PACKET_SET_CURRENT_BRAKE,
+	CAN_PACKET_SET_RPM,
+	CAN_PACKET_SET_POS,
+	CAN_PACKET_SET_CURRENT_REL = 10,
+	CAN_PACKET_SET_CURRENT_BRAKE_REL,
+	CAN_PACKET_SET_CURRENT_HANDBRAKE,
+	CAN_PACKET_SET_CURRENT_HANDBRAKE_REL,
+	CAN_PACKET_MAKE_ENUM_32_BITS = 0xFFFFFFFF,
+} CAN_PACKET_ID;
+
 extern volatile unsigned int can_rx_count;
 extern volatile unsigned int can_rx_callback_count;
 extern volatile unsigned int can_rx_error_count;
@@ -67,6 +81,15 @@ extern vesc_status_data d;
  * @return true if initialization is successful, false otherwise.
  */
 bool ArduinoVESC_init(unsigned int tx_pin, unsigned int rx_pin, unsigned int baud);
+
+/**
+ * @brief Send a single-frame VESC control command over CAN.
+ * @param control_type VESC CAN_PACKET_SET_* command.
+ * @param value Command value in its natural unit (A, RPM, duty, position, or relative value).
+ * @param vesc_id Destination VESC CAN ID.
+ * @return true if the frame was accepted by the CAN transmit queue.
+ */
+bool ArduinoVESC_control(CAN_PACKET_ID control_type, float value, uint8_t vesc_id);
 
 /**
  * @brief Receives data from the CAN bus.

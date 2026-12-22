@@ -1,7 +1,10 @@
 #include "comm_can_esp32.hpp"
+#include "ArduinoVESC.hpp"
 #include <status_parse.hpp>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
+#include <cmath>
+#include <limits>
 
 twai_node_handle_t node_hdl = NULL;
 static QueueHandle_t rx_queue = NULL;
@@ -28,6 +31,7 @@ static bool can_rx_cb(twai_node_handle_t handle, const twai_rx_done_event_data_t
         can_message message = {};
         message.id = rx_frame.header.id;
         message.dlc = rx_frame.header.dlc;
+        message.extended = rx_frame.header.ide;
         for (size_t index = 0; index < rx_frame.header.dlc; ++index) {
             message.data[index] = rx_frame.buffer[index];
         }
@@ -55,6 +59,82 @@ bool can_control_process_rx(void)
     }
 
     return parsed_status;
+}
+
+bool can_control_transmit(const can_message &message, int timeout_ms)
+{
+    if (node_hdl == NULL || message.dlc > TWAI_FRAME_MAX_DLC ||
+        message.id > TWAI_EXT_ID_MASK || timeout_ms < -1) {
+        return false;
+    }
+
+    uint8_t tx_buffer[TWAI_FRAME_MAX_LEN] = {};
+    for (size_t index = 0; index < message.dlc; ++index) {
+        tx_buffer[index] = message.data[index];
+    }
+
+    twai_frame_t tx_frame = {};
+    tx_frame.header.id = message.id;
+    tx_frame.header.dlc = message.dlc;
+    tx_frame.header.ide = message.extended || message.id > TWAI_STD_ID_MASK;
+    tx_frame.header.rtr = 0;
+    tx_frame.header.fdf = 0;
+    tx_frame.header.brs = 0;
+    tx_frame.header.esi = 0;
+    tx_frame.buffer = tx_buffer;
+    tx_frame.buffer_len = message.dlc;
+
+    return twai_node_transmit(node_hdl, &tx_frame, timeout_ms) == ESP_OK;
+}
+
+bool ArduinoVESC_control(CAN_PACKET_ID control_type, float value, uint8_t vesc_id)
+{
+    if (!std::isfinite(value)) {
+        return false;
+    }
+
+    double scale = 0.0;
+    switch (control_type) {
+    case CAN_PACKET_SET_DUTY:
+        scale = 100000.0;
+        break;
+    case CAN_PACKET_SET_CURRENT:
+    case CAN_PACKET_SET_CURRENT_BRAKE:
+    case CAN_PACKET_SET_CURRENT_HANDBRAKE:
+        scale = 1000.0;
+        break;
+    case CAN_PACKET_SET_RPM:
+        scale = 1.0;
+        break;
+    case CAN_PACKET_SET_POS:
+        scale = 1000000.0;
+        break;
+    case CAN_PACKET_SET_CURRENT_REL:
+    case CAN_PACKET_SET_CURRENT_BRAKE_REL:
+    case CAN_PACKET_SET_CURRENT_HANDBRAKE_REL:
+        scale = 100000.0;
+        break;
+    default:
+        return false;
+    }
+
+    const double scaled_value = std::round(static_cast<double>(value) * scale);
+    if (scaled_value < static_cast<double>(std::numeric_limits<int32_t>::min()) ||
+        scaled_value > static_cast<double>(std::numeric_limits<int32_t>::max())) {
+        return false;
+    }
+
+    const uint32_t payload = static_cast<uint32_t>(static_cast<int32_t>(scaled_value));
+    can_message message = {};
+    message.id = (static_cast<uint32_t>(control_type) << 8) | vesc_id;
+    message.dlc = 4;
+    message.extended = true;
+    message.data[0] = static_cast<uint8_t>(payload >> 24);
+    message.data[1] = static_cast<uint8_t>(payload >> 16);
+    message.data[2] = static_cast<uint8_t>(payload >> 8);
+    message.data[3] = static_cast<uint8_t>(payload);
+
+    return can_control_transmit(message);
 }
 
 bool can_control_init(unsigned int tx_pin, unsigned int rx_pin, unsigned int baud)
